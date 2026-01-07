@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QCM Douleur & Pathologies (60 Questions)</title>
+    <style>
+        /* --- STYLE CSS --- */
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f0f2f5; color: #333; max-width: 900px; margin: 0 auto; padding: 20px; }
+        
+        .header { text-align: center; margin-bottom: 40px; }
+        h1 { color: #2c3e50; }
+        
+        .theme-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+        
+        /* Cartes de thèmes */
+        .theme-card { 
+            background: white; padding: 25px; border-radius: 12px; 
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05); cursor: pointer; 
+            transition: transform 0.2s, box-shadow 0.2s; 
+            border-left: 6px solid #3498db; 
+        }
+        .theme-card:hover { transform: translateY(-5px); box-shadow: 0 8px 15px rgba(0,0,0,0.1); }
+        .theme-title { font-weight: bold; font-size: 1.2em; margin-bottom: 5px; color: #2c3e50; }
+        .theme-count { color: #7f8c8d; font-size: 0.9em; }
+
+        /* Conteneur du Quiz */
+        #quiz-container { display: none; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 5px 20px rgba(0,0,0,0.1); }
+        .question-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 2px solid #f1f1f1; padding-bottom: 10px; }
+        
+        /* Question */
+        .question-title { font-size: 1.3em; font-weight: bold; color: #2c3e50; line-height: 1.4; margin-bottom: 20px; }
+        
+        /* Liste des options */
+        .options-list { list-style: none; padding: 0; }
+        .option-item { 
+            margin-bottom: 12px; 
+            padding: 15px; 
+            border: 1px solid #e0e0e0; 
+            border-radius: 8px; 
+            background-color: #fff;
+            transition: all 0.2s; 
+        }
+        
+        .option-row { display: flex; align-items: flex-start; cursor: pointer; }
+        .option-item input { margin-right: 15px; margin-top: 4px; transform: scale(1.3); cursor: pointer; accent-color: #3498db; }
+        .option-text { font-size: 1.05em; line-height: 1.5; width: 100%; cursor: pointer;}
+
+        /* Feedback */
+        .feedback-text {
+            display: none; 
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(0,0,0,0.05);
+            font-size: 0.95em;
+            font-style: italic;
+        }
+
+        /* Validation Colors */
+        .correct-answer { background-color: #d1e7dd !important; border-color: #badbcc !important; color: #0f5132; }
+        .correct-answer .feedback-text { color: #0f5132; font-weight: 500; }
+
+        .wrong-answer { background-color: #f8d7da !important; border-color: #f5c6cb !important; color: #842029; }
+        .wrong-answer .feedback-text { color: #842029; }
+
+        .missed-answer { border: 2px dashed #198754 !important; background-color: #f8fffb; }
+
+        /* Boutons */
+        .btn { padding: 12px 24px; border: none; border-radius: 6px; cursor: pointer; font-size: 1.1em; margin-top: 25px; font-weight: 600; width: 100%; transition: background 0.2s;}
+        .btn-validate { background-color: #27ae60; color: white; }
+        .btn-validate:hover { background-color: #219150; }
+        .btn-next { background-color: #2980b9; color: white; display: none; }
+        .btn-next:hover { background-color: #2471a3; }
+        .btn-home { background-color: #95a5a6; color: white; width: auto; padding: 8px 15px; font-size: 0.9em; margin-top: 0; margin-bottom: 0; }
+        .btn-home:hover { background-color: #7f8c8d; }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <div id="home-screen">
+        <div class="header">
+            <h1>🎓 Entrainement Douleur 🎓  </h1>
+            <p>  </p>
+        </div>
+        <div class="theme-grid" id="theme-list">
+            </div>
+    </div>
+
+    <div id="quiz-container">
+        <div class="question-header">
+            <button class="btn btn-home" onclick="goHome()">← Menu</button>
+            <div id="progress" style="color:#7f8c8d; font-weight: bold;">Question <span id="current-q">1</span> / <span id="total-q">10</span></div>
+        </div>
+        
+        <div class="question-title" id="question-text"></div>
+        <ul class="options-list" id="options-list"></ul>
+        
+        <button class="btn btn-validate" id="btn-validate" onclick="checkAnswer()">Valider</button>
+        <button class="btn btn-next" id="btn-next" onclick="nextQuestion()">Suivant →</button>
+    </div>
+
+    <script>
+        /* --- DONNÉES COMPLÈTES (QCM 1 à 60) --- */
+        const quizData = {
+            "pharmaco_generale": {
+                title: "1. Pharmacologie (AINS, Opioïdes, Paliers)",
+                questions: [
+                    {
+                        text: "QCM 2 : Pharmacologie (AINS et Paracétamol)",
+                        options: [
+                            { text: "A. La dose toxique aiguë de paracétamol est de 15g en une seule prise.", isCorrect: false, feedback: "FAUX : La dose toxique aiguë retenue est > 10g (le seuil est 10g)." },
+                            { text: "B. Les AINS sont formellement contre-indiqués dès le début du 6ème mois de grossesse (24 SA).", isCorrect: true, feedback: "VRAI : Contre-indication absolue (risque cardio-pulmonaire et rénal fœtal)." },
+                            { text: "C. L'association d'un AINS avec de l'aspirine est recommandée pour potentialiser l'effet anti-inflammatoire.", isCorrect: false, feedback: "FAUX : L'association de deux AINS est interdite (risque hémorragique majoré)." },
+                            { text: "D. L'inhibition de la synthèse des prostaglandines par les AINS est responsable de leur risque ulcérigène et de la toxicité rénale fœtale.", isCorrect: true, feedback: "VRAI : C'est le mécanisme physiopathologique des effets indésirables." },
+                            { text: "E. L'intoxication au paracétamol est la première cause de transplantation hépatique d'origine médicamenteuse.", isCorrect: true, feedback: "VRAI : Facteur principal de greffe hépatique aiguë." }
+                        ]
+                    },
+                    {
+                        text: "QCM 48 : Prescription d'AINS et Paracétamol",
+                        options: [
+                            { text: "A. La dose toxique aiguë de paracétamol est fixée à 10 g en une seule prise chez l'adulte sain.", isCorrect: true, feedback: "VRAI : Seuil de toxicité aiguë admis > 10g (cytolyse hépatique irréversible)." },
+                            { text: "B. La prescription d'AINS est autorisée jusqu'au terme de la grossesse, à condition de respecter des cures courtes.", isCorrect: false, feedback: "Faux. Contre-indication absolue à partir du début du 6ème mois (24 SA)." },
+                            { text: "C. L'association d'un AINS avec un anticoagulant oral est recommandée pour prévenir les thromboses post-opératoires.", isCorrect: false, feedback: "Faux. Contre-indiqué (risque hémorragique)." },
+                            { text: "D. Le Kétoprofène (ex: 25mg) ne doit pas dépasser une dose journalière de 75 mg en automédication (Toprec).", isCorrect: true, feedback: "VRAI : Pour le Kétoprofène 25mg, la posologie est 1 à 3 cp/j soit 75mg max." },
+                            { text: "E. Les AINS agissent en inhibant les cyclo-oxygénases (COX), bloquant ainsi la synthèse des prostaglandines protectrices de la muqueuse gastrique.", isCorrect: true, feedback: "VRAI : C'est le mécanisme de leur toxicité gastro-intestinale." }
+                        ]
+                    },
+                    {
+                        text: "QCM 21 : Pharmacologie (Associations et Contre-indications)",
+                        options: [
+                            { text: "A. Il est recommandé d'associer Tramadol et Codéine pour obtenir une synergie d'action sur les récepteurs opioïdes.", isCorrect: false, feedback: "FAUX : Il ne faut jamais associer deux opioïdes, risque accru d'effets indésirables sans bénéfice." },
+                            { text: "B. L'association d'un AINS et de Paracétamol est possible et permet une analgésie multimodale efficace.", isCorrect: true, feedback: "VRAI : Mécanismes différents (périphérique + central)." },
+                            { text: "C. Les AINS sont formellement contre-indiqués chez la femme enceinte à partir du début du 6ème mois (24 SA).", isCorrect: true, feedback: "VRAI : Contre-indication absolue." },
+                            { text: "D. La poudre d'opium (présente dans l'Izalgi) contient environ 50% de morphine.", isCorrect: false, feedback: "FAUX : Elle contient 10% de morphine." },
+                            { text: "E. La prescription d'AINS nécessite une protection gastrique (IPP) systématique chez les patients à risque (antécédents digestifs, âge).", isCorrect: true, feedback: "VRAI : Recommandé pour prévenir les ulcères." }
+                        ]
+                    },
+                    {
+                        text: "QCM 31 : Pharmacologie (Néfopam et Paliers)",
+                        options: [
+                            { text: "A. Le Néfopam (Acupan) est un antalgique de palier I selon l'OMS, possédant une activité antipyrétique marquée.", isCorrect: false, feedback: "Faux. Analgésique central non morphinique, sans action antipyrétique." },
+                            { text: "B. Le Néfopam est contre-indiqué en cas d'antécédents de troubles convulsifs ou d'épilepsie.", isCorrect: true, feedback: "VRAI : Il abaisse le seuil épileptogène." },
+                            { text: "C. Le Néfopam peut être administré per os (sur un sucre) ou en sublingual pour éviter la voie injectable.", isCorrect: true, feedback: "VRAI : Usage courant en pratique de ville." },
+                            { text: "D. La prescription de Paracétamol chez l'adulte sain ne doit jamais dépasser 3g par jour pour éviter la toxicité hépatique.", isCorrect: false, feedback: "Faux. Dose max adulte sain = 4g/j." },
+                            { text: "E. La poudre d'opium contenue dans certaines spécialités (ex: Izalgi) contient environ 10% de morphine.", isCorrect: true, feedback: "VRAI : 25mg opium = 2,5mg morphine." }
+                        ]
+                    },
+                    {
+                        text: "QCM 19 : Pharmacologie (Opioïdes et Métabolisme)",
+                        options: [
+                            { text: "A. Le Tramadol est un agoniste pur des récepteurs opioïdes mu sans autre mécanisme d'action.", isCorrect: false, feedback: "FAUX : Mécanisme mixte : agoniste mu + inhibiteur recapture Sérotonine/Noradrénaline." },
+                            { text: "B. La Codéine est une prodrogue qui nécessite d'être métabolisée en morphine par le cytochrome CYP2D6 pour être efficace.", isCorrect: true, feedback: "VRAI : Inefficace chez les métaboliseurs lents." },
+                            { text: "C. Chez un métaboliseur ultra-rapide du CYP2D6, une dose standard de codéine expose à un risque de surdosage morphinique.", isCorrect: true, feedback: "VRAI : Risque toxique (dépression respiratoire)." },
+                            { text: "D. L'association Tramadol + Codéine est recommandée pour potentialiser l'effet antalgique.", isCorrect: false, feedback: "FAUX : Jamais deux opioïdes ensemble." },
+                            { text: "E. La dose maximale journalière de l'association Paracétamol/Codéine est déterminée par la toxicité de la codéine.", isCorrect: false, feedback: "FAUX : Limitée par le Paracétamol (4g/j)." }
+                        ]
+                    },
+                    {
+                        text: "QCM 28 : Pharmacologie (Règles de prescription et Métabolisme)",
+                        options: [
+                            { text: "A. Chez les métaboliseurs lents du CYP2D6, la codéine est particulièrement efficace et expose à un risque de sédation excessive.", isCorrect: false, feedback: "Faux. Elle est inefficace (non transformée en morphine)." },
+                            { text: "B. L'association d'un AINS avec de l'aspirine est recommandée pour obtenir une synergie d'action sur l'inflammation.", isCorrect: false, feedback: "Faux. Risque hémorragique majoré." },
+                            { text: "C. Il est possible d'associer le Tramadol à un AINS (ex: Kétoprofène) car leurs mécanismes d'action sont différents.", isCorrect: true, feedback: "VRAI : Association rationnelle et efficace." },
+                            { text: "D. La posologie maximale de l'association Paracétamol/Codéine est limitée par la dose toxique de la codéine.", isCorrect: false, feedback: "Faux. Limitée par le Paracétamol." },
+                            { text: "E. En post-opératoire, la prescription d'antalgiques doit se faire 'à la demande' (si douleur) plutôt qu'à horaires fixes.", isCorrect: false, feedback: "Faux. Prescription à horaires fixes pour prévenir la douleur." }
+                        ]
+                    },
+                    {
+                        text: "QCM 47 : Pharmacologie des Opioïdes (Métabolisme et Risques)",
+                        options: [
+                            { text: "A. Chez les métaboliseurs ultra-rapides du CYP2D6, la codéine est transformée massivement en morphine, exposant au risque de dépression respiratoire.", isCorrect: true, feedback: "VRAI : Risque de surdosage." },
+                            { text: "B. Le Tramadol est une molécule à action purement opioïde, agissant exclusivement sur les récepteurs μ.", isCorrect: false, feedback: "Faux. Mécanisme mixte." },
+                            { text: "C. L'association Tramadol + Codéine est pertinente pour augmenter l'analgésie en cas d'échec d'un palier II seul.", isCorrect: false, feedback: "Faux. Interdit (même mécanisme)." },
+                            { text: "D. La naloxone est l'antidote utilisé en urgence hospitalière pour contrer un surdosage aux opioïdes.", isCorrect: true, feedback: "VRAI : Antagoniste compétitif." },
+                            { text: "E. Le Tramadol inhibe la recapture de la sérotonine et de la noradrénaline, mimant le mécanisme de certains antidépresseurs.", isCorrect: true, feedback: "VRAI : Action monoaminergique." }
+                        ]
+                    },
+                    {
+                        text: "QCM 13 : Pharmacologie des Opioïdes (Spécificités)",
+                        options: [
+                            { text: "A. Chez un métaboliseur lent du CYP2D6, la codéine présente une efficacité antalgique accrue.", isCorrect: false, feedback: "FAUX : Inefficace." },
+                            { text: "B. Chez un métaboliseur ultra-rapide, une dose standard de codéine peut entraîner un surdosage morphinique.", isCorrect: true, feedback: "VRAI : Transformation massive en morphine." },
+                            { text: "C. L'association Tramadol + Codéine est recommandée pour obtenir une synergie d'action sur les récepteurs mu.", isCorrect: false, feedback: "FAUX : Jamais deux opioïdes." },
+                            { text: "D. Le Tramadol possède un mécanisme d'action mixte : agoniste opioïde et inhibiteur de la recapture de la sérotonine et de la noradrénaline.", isCorrect: true, feedback: "VRAI : Double mécanisme." },
+                            { text: "E. La posologie maximale de l'association Paracétamol/Codéine est déterminée par la dose toxique de la codéine.", isCorrect: false, feedback: "FAUX : Limitée par le Paracétamol." }
+                        ]
+                    }
+                ]
+            },
+            "pharmaco_neuro": {
+                title: "2. Pharmaco Douleur Neuropathique",
+                questions: [
+                    {
+                        text: "QCM 7 : Pharmacologie des douleurs neuropathiques",
+                        options: [
+                            { text: "A. Les antidépresseurs tricycliques (ex: Amitriptyline) agissent en inhibant la recapture de la sérotonine et de la noradrénaline.", isCorrect: true, feedback: "VRAI : Renforce les contrôles inhibiteurs descendants." },
+                            { text: "B. L'effet antalgique des antidépresseurs est immédiat, survenant dès la première prise.", isCorrect: false, feedback: "FAUX : Délai d'action de plusieurs semaines." },
+                            { text: "C. La Carbamazépine (Tégrétol) est le traitement de première intention de la névralgie essentielle du trijumeau.", isCorrect: true, feedback: "VRAI : Blocage des canaux sodiques." },
+                            { text: "D. La Gabapentine et la Prégabaline exercent leur action en se fixant sur les canaux calciques voltage-dépendants.", isCorrect: true, feedback: "VRAI : Sous-unité alpha-2-delta." },
+                            { text: "E. Le délai d'action pour obtenir une efficacité thérapeutique avec les antidépresseurs est d'environ 3 semaines.", isCorrect: true, feedback: "VRAI : Effet retardé." }
+                        ]
+                    },
+                    {
+                        text: "QCM 35 : Traitement des douleurs neuropathiques",
+                        options: [
+                            { text: "A. Le traitement de première intention d'une douleur neuropathique repose sur l'association Paracétamol + Codéine.", isCorrect: false, feedback: "Faux. Antalgiques classiques inefficaces." },
+                            { text: "B. La Capsaïcine à forte concentration (patch) agit par désensibilisation ou destruction réversible des terminaisons nerveuses nociceptives.", isCorrect: true, feedback: "VRAI : Traitement topique de 2e ligne." },
+                            { text: "C. Les antidépresseurs tricycliques (Amitriptyline) sont prescrits à des doses antalgiques inférieures aux doses antidépressives.", isCorrect: true, feedback: "VRAI : Faibles doses pour la douleur." },
+                            { text: "D. L'effet thérapeutique des antiépileptiques (Prégabaline, Gabapentine) est immédiat, dès la première prise.", isCorrect: false, feedback: "Faux. Effet retardé." },
+                            { text: "E. Le 'Number Needed to Treat' (NNT) des traitements neuropathiques est élevé (entre 4 et 10).", isCorrect: true, feedback: "VRAI : Le NNT est mauvais." }
+                        ]
+                    },
+                    {
+                        text: "QCM 50 : Traitements pharmacologiques spécifiques (Douleurs neuropathiques et autres)",
+                        options: [
+                            { text: "A. La Carbamazépine (Tégrétol) est le traitement de première intention de toute douleur neuropathique faciale.", isCorrect: false, feedback: "Faux. Spécifique de la Névralgie du Trijumeau." },
+                            { text: "B. Le délai d'action pour obtenir une efficacité antalgique avec les antidépresseurs tricycliques est d'environ 3 semaines.", isCorrect: true, feedback: "VRAI : Effet retardé." },
+                            { text: "C. Le Néfopam (Acupan) est un antalgique central non opioïde, contre-indiqué en cas de risque de glaucome par fermeture de l'angle.", isCorrect: true, feedback: "VRAI : Effet anticholinergique." },
+                            { text: "D. La Capsaïcine à forte concentration agit en détruisant de façon réversible les terminaisons nerveuses nociceptives.", isCorrect: true, feedback: "VRAI : Désafférentation chimique." },
+                            { text: "E. Les antidépresseurs utilisés pour la douleur sont prescrits à des doses identiques à celles utilisées pour traiter la dépression.", isCorrect: false, feedback: "Faux. Doses antalgiques plus faibles." }
+                        ]
+                    }
+                ]
+            },
+            "adam_bruxisme": {
+                title: "3. DAM, Bruxisme & SAOS",
+                questions: [
+                    {
+                        text: "QCM 8 : Diagnostics différentiels (ADAM et Céphalées)",
+                        options: [
+                            { text: "A. Une ouverture buccale limitée avec déviation du côté atteint et absence de bruit articulaire évoque une luxation discale irréductible.", isCorrect: true, feedback: "VRAI : Signe la luxation irréductible." },
+                            { text: "B. La présence de crépitations (« bruit de sable ») est pathognomonique d'une luxation discale réductible.", isCorrect: false, feedback: "FAUX : Crépitations = arthrose." },
+                            { text: "C. L'algie vasculaire de la face (AVF) se caractérise par une agitation motrice du patient durant la crise.", isCorrect: true, feedback: "VRAI : Agitation typique." },
+                            { text: "D. La céphalée de tension se manifeste typiquement par une douleur unilatérale pulsatile aggravée par l'effort.", isCorrect: false, feedback: "FAUX : Symptômes de la migraine." },
+                            { text: "E. Une céphalée brutale en « coup de tonnerre » doit faire suspecter une hémorragie méningée.", isCorrect: true, feedback: "VRAI : Urgence vitale." }
+                        ]
+                    },
+                    {
+                        text: "QCM 10 : Syndrome d'Apnées Obstructives du Sommeil (SAOS)",
+                        options: [
+                            { text: "A. Le SAOS est défini par un index d'apnées-hypopnées (IAH) supérieur à 5 par heure.", isCorrect: true, feedback: "VRAI : Définition diagnostique." },
+                            { text: "B. L'orthèse d'avancée mandibulaire (OAM) est le traitement de première intention pour les SAOS sévères.", isCorrect: false, feedback: "FAUX : Traitement de référence = PPC." },
+                            { text: "C. La titration de l'OAM commence généralement par une propulsion réglée à environ 60% de la capacité maximale.", isCorrect: true, feedback: "VRAI : Réglage initial." },
+                            { text: "D. Une capacité de propulsion mandibulaire inférieure à 5 mm est une contre-indication à la réalisation d'une OAM.", isCorrect: true, feedback: "VRAI : Traitement inefficace." },
+                            { text: "E. La polysomnographie est l'examen de référence pour le diagnostic et le contrôle d'efficacité de l'OAM.", isCorrect: true, feedback: "VRAI : Examen de référence." }
+                        ]
+                    },
+                    {
+                        text: "QCM 12 : Bruxisme et Dysfonctions (Étiologie et Prise en charge)",
+                        options: [
+                            { text: "A. Le bruxisme est une activité parafonctionnelle nécessairement associée à des contacts dentaires bruyants.", isCorrect: false, feedback: "FAUX : Peut être un serrement silencieux (clenching)." },
+                            { text: "B. Les interférences occlusales sont la cause principale du bruxisme, et leur suppression est le traitement étiologique.", isCorrect: false, feedback: "FAUX : Interférences pas la cause. Meulage contre-indiqué." },
+                            { text: "C. Le port d'une orthèse occlusale rigide permet de stopper l'activité musculaire parafonctionnelle du bruxisme.", isCorrect: false, feedback: "FAUX : Ne stoppe pas le bruxisme, protège les dents." },
+                            { text: "D. Le bruxisme secondaire peut être d'origine iatrogène, induit par certains médicaments (antidépresseurs, antipsychotiques).", isCorrect: true, feedback: "VRAI : Bruxisme iatrogène." },
+                            { text: "E. La prise en charge principale du bruxisme repose sur la prise de conscience et la gestion du stress.", isCorrect: true, feedback: "VRAI : Traitement comportemental." }
+                        ]
+                    },
+                    {
+                        text: "QCM 18 : Prise en charge du SAOS par Orthèse (OAM)",
+                        options: [
+                            { text: "A. L'OAM est le traitement de première intention pour les SAOS sévères avec comorbidités cardiovasculaires.", isCorrect: false, feedback: "FAUX : Référence = PPC." },
+                            { text: "B. Une capacité de propulsion mandibulaire inférieure à 5 mm est une contre-indication à la réalisation d'une OAM.", isCorrect: true, feedback: "VRAI : Inefficace." },
+                            { text: "C. La titration de l'orthèse commence généralement par une propulsion réglée à 60% de la capacité maximale.", isCorrect: true, feedback: "VRAI : Réglage initial." },
+                            { text: "D. L'ajustement (titration) se fait par paliers de 5 mm toutes les 2 semaines.", isCorrect: false, feedback: "FAUX : Titration millimétrique." },
+                            { text: "E. Un contrôle d'efficacité par polysomnographie est recommandé 3 mois après la pose.", isCorrect: true, feedback: "VRAI : Validation indispensable." }
+                        ]
+                    },
+                    {
+                        text: "QCM 22 : Dysfonctions de l'Appareil Manducateur (Myalgies et Diagnostic)",
+                        options: [
+                            { text: "A. Les myalgies masticatrices sont des douleurs sourdes, profondes, souvent augmentées par la fonction.", isCorrect: true, feedback: "VRAI : Description typique." },
+                            { text: "B. Une douleur musculaire au niveau des muscles temporaux peut irradier et être ressentie comme une douleur dentaire au maxillaire.", isCorrect: true, feedback: "VRAI : Douleur référée." },
+                            { text: "C. L'inocclusion dentaire observée lors d'une myalgie aiguë doit être traitée immédiatement par un meulage sélectif.", isCorrect: false, feedback: "FAUX : Ne jamais meuler en phase aiguë." },
+                            { text: "D. Le bruxisme est l'étiologie principale des myalgies masticatrices.", isCorrect: true, feedback: "VRAI : Sur-sollicitation musculaire." },
+                            { text: "E. Les myalgies peuvent s'accompagner de signes otologiques comme des acouphènes ou une sensation d'oreille bouchée sans pathologie ORL.", isCorrect: true, feedback: "VRAI : Signes associés fréquents." }
+                        ]
+                    },
+                    {
+                        text: "QCM 32 : Dysfonctions de l'Appareil Manducateur (Sémiologie fine)",
+                        options: [
+                            { text: "A. Dans une luxation discale réductible, le patient décrit un claquement à l'ouverture, correspondant au retour du disque sur la tête condylienne.", isCorrect: true, feedback: "VRAI : Recapture du disque." },
+                            { text: "B. Une déviation de l'ouverture buccale du côté lésé associée à une limitation d'ouverture est caractéristique d'une luxation discale irréductible.", isCorrect: true, feedback: "VRAI : Déviation côté bloqué." },
+                            { text: "C. Les crépitations (bruit de 'sable') sont le signe pathognomonique d'une arthrose de l'ATM.", isCorrect: true, feedback: "VRAI : Signe d'usure osseuse." },
+                            { text: "D. L'IRM est l'examen indispensable pour poser le diagnostic de luxation discale réductible en première intention.", isCorrect: false, feedback: "Faux. Diagnostic clinique." },
+                            { text: "E. Lors d'une myalgie masticatrice, la douleur est typiquement pulsatile et calmée par la fonction.", isCorrect: false, feedback: "Faux. Douleur sourde augmentée par la fonction." }
+                        ]
+                    },
+                    {
+                        text: "QCM 34 : Syndrome d'Apnées Obstructives du Sommeil (SAOS)",
+                        options: [
+                            { text: "A. Le SAOS augmente le risque d'accident vasculaire cérébral (AVC) et d'hypertension artérielle.", isCorrect: true, feedback: "VRAI : Risque CV majeur." },
+                            { text: "B. L'échelle d'Epworth permet d'évaluer la qualité du sommeil paradoxal.", isCorrect: false, feedback: "Faux. Évalue la somnolence diurne." },
+                            { text: "C. Une somnolence diurne excessive multiplie par 6 le risque d'accident de la route.", isCorrect: true, feedback: "VRAI : Risque accidentel." },
+                            { text: "D. Le SAOS touche majoritairement les femmes jeunes avant la ménopause.", isCorrect: false, feedback: "Faux. Prédominance masculine." },
+                            { text: "E. L'obésité est retrouvée comme facteur favorisant dans environ deux tiers des cas de SAOS.", isCorrect: true, feedback: "VRAI : Facteur principal." }
+                        ]
+                    },
+                    {
+                        text: "QCM 36 : Bruxisme (Étiologie et Thérapeutique)",
+                        options: [
+                            { text: "A. Les interférences occlusales sont la cause principale du bruxisme, justifiant un meulage sélectif préventif.", isCorrect: false, feedback: "Faux. Meulage contre-indiqué." },
+                            { text: "B. Le bruxisme iatrogène peut être déclenché par la prise de certains antidépresseurs (ISRS) ou antipsychotiques.", isCorrect: true, feedback: "VRAI : Médicaments dopaminergiques/sérotoninergiques." },
+                            { text: "C. Le port d'une orthèse occlusale rigide a pour objectif principal de stopper l'activité musculaire parafonctionnelle.", isCorrect: false, feedback: "Faux. Ne stoppe pas le bruxisme, protège les dents." },
+                            { text: "D. La prise en charge étiologique du bruxisme repose sur la gestion du stress et la prise de conscience.", isCorrect: true, feedback: "VRAI : Traitement de fond." },
+                            { text: "E. Le bruxisme est corrélé à une augmentation du taux de catécholamines.", isCorrect: true, feedback: "VRAI : Réponse au stress." }
+                        ]
+                    },
+                    {
+                        text: "QCM 37 : Diagnostic différentiel des ADAM (Signes cliniques)",
+                        options: [
+                            { text: "A. La présence de crépitations ('bruit de sable') est pathognomonique d'une atteinte dégénérative (arthrose) de l'ATM.", isCorrect: true, feedback: "VRAI : Signe d'arthrose." },
+                            { text: "B. Dans la luxation discale irréductible, on observe une déviation de l'ouverture buccale du côté sain.", isCorrect: false, feedback: "Faux. Déviation du côté lésé." },
+                            { text: "C. Le claquement réciproque (aller-retour) est le signe clinique majeur d'une luxation discale réductible.", isCorrect: true, feedback: "VRAI : Claquement ouverture/fermeture." },
+                            { text: "D. Une myalgie du muscle temporal peut provoquer une douleur référée ressentie au niveau des molaires maxillaires.", isCorrect: true, feedback: "VRAI : Douleur projetée." },
+                            { text: "E. L'IRM est l'examen de référence indispensable en première intention pour diagnostiquer une luxation discale réductible.", isCorrect: false, feedback: "Faux. Diagnostic clinique." }
+                        ]
+                    },
+                    {
+                        text: "QCM 38 : Syndrome d'Apnées Obstructives du Sommeil (SAOS) et OAM",
+                        options: [
+                            { text: "A. L'orthèse d'avancée mandibulaire (OAM) est indiquée en première intention pour les SAOS sévères chez les patients présentant des comorbidités cardiovasculaires.", isCorrect: false, feedback: "Faux. PPC en première intention." },
+                            { text: "B. Une capacité de propulsion mandibulaire inférieure à 5 mm est une contre-indication à la réalisation d'une OAM.", isCorrect: true, feedback: "VRAI : Efficacité insuffisante." },
+                            { text: "C. La titration de l'orthèse débute généralement par une propulsion réglée à 60% de la capacité maximale du patient.", isCorrect: true, feedback: "VRAI : Réglage standard." },
+                            { text: "D. Le contrôle d'efficacité par polysomnographie doit être réalisé 3 mois après la pose de l'orthèse.", isCorrect: true, feedback: "VRAI : Validation indispensable." },
+                            { text: "E. L'échelle d'Epworth permet d'évaluer la qualité du sommeil paradoxal.", isCorrect: false, feedback: "Faux. Évalue la somnolence diurne." }
+                        ]
+                    },
+                    {
+                        text: "QCM 39 : Prise en charge des ADAM (Myalgies et Arthrose)",
+                        options: [
+                            { text: "A. En phase aiguë de myalgie masticatrice avec inocclusion, il est impératif de réaliser une équilibration occlusale pour soulager le patient.", isCorrect: false, feedback: "Faux. Interdit." },
+                            { text: "B. Les injections d'acide hyaluronique peuvent être indiquées dans le traitement des atteintes dégénératives (arthrose).", isCorrect: true, feedback: "VRAI : Viscosuppléance." },
+                            { text: "C. La prescription de myorelaxants et d'AINS est indiquée en traitement symptomatique des myalgies aiguës sur une courte durée.", isCorrect: true, feedback: "VRAI : Casser le cycle douleur." },
+                            { text: "D. Les myalgies masticatrices sont souvent associées à des signes otologiques (acouphènes) sans pathologie ORL.", isCorrect: true, feedback: "VRAI : Fréquent." },
+                            { text: "E. L'imagerie 3D (Cone Beam ou Scanner) est indiquée pour explorer les tissus osseux en cas de suspicion d'arthrose.", isCorrect: true, feedback: "VRAI : Pour l'os." }
+                        ]
+                    },
+                    {
+                        text: "QCM 40 : Physiopathologie et Épidémiologie (SAOS et Bruxisme)",
+                        options: [
+                            { text: "A. Le SAOS touche préférentiellement les femmes jeunes avant la ménopause.", isCorrect: false, feedback: "Faux. Prédominance masculine." },
+                            { text: "B. L'obésité est un facteur favorisant majeur du SAOS, retrouvé dans deux tiers des cas.", isCorrect: true, feedback: "VRAI : Facteur majeur." },
+                            { text: "C. Le bruxisme du sommeil est une activité parafonctionnelle qui s'accompagne systématiquement de contacts dentaires bruyants.", isCorrect: false, feedback: "Faux. Peut être silencieux." },
+                            { text: "D. Un index d'apnées-hypopnées (IAH) compris entre 15 et 30 par heure définit un SAOS modéré.", isCorrect: true, feedback: "VRAI : Classification." },
+                            { text: "E. La somnolence diurne excessive liée au SAOS multiplie par 6 le risque d'accident de la route.", isCorrect: true, feedback: "VRAI : Risque majeur." }
+                        ]
+                    },
+                    {
+                        text: "QCM 46 : Orthèse d'Avancée Mandibulaire (OAM) dans le SAOS",
+                        options: [
+                            { text: "A. L'OAM est contre-indiquée si la capacité de propulsion maximale du patient est inférieure à 5 mm.", isCorrect: true, feedback: "VRAI : Inefficace." },
+                            { text: "B. Une prothèse amovible complète (PAC) mandibulaire non stabilisée par des implants est une contre-indication à la réalisation d'une OAM.", isCorrect: true, feedback: "VRAI : Manque de rétention." },
+                            { text: "C. L'OAM est le traitement de première intention recommandé pour un SAOS sévère associé à une hypertension artérielle résistante.", isCorrect: false, feedback: "Faux. Contre-indiqué, PPC requise." },
+                            { text: "D. Lors de la mise en place, la propulsion initiale est généralement réglée à 90% de la capacité maximale.", isCorrect: false, feedback: "Faux. Réglage à 60%." },
+                            { text: "E. La prise d'empreinte pour une OAM doit inclure le fond du vestibule et les freins, même si le patient est denté.", isCorrect: true, feedback: "VRAI : Pour la rétention." }
+                        ]
+                    },
+                    {
+                        text: "QCM 49 : Diagnostic et Sévérité du SAOS",
+                        options: [
+                            { text: "A. Un index d'apnées-hypopnées (IAH) de 20 événements par heure définit un SAOS modéré.", isCorrect: true, feedback: "VRAI : Modéré = 15-30." },
+                            { text: "B. L'échelle d'Epworth permet de mesurer objectivement l'index d'apnées-hypopnées.", isCorrect: false, feedback: "Faux. Subjectif, somnolence." },
+                            { text: "C. Le SAOS augmente le risque d'accident vasculaire cérébral (AVC) et de coronaropathie.", isCorrect: true, feedback: "VRAI : Risque x3." },
+                            { text: "D. La polysomnographie est l'examen de référence indispensable pour confirmer le diagnostic et la sévérité avant tout appareillage.", isCorrect: true, feedback: "VRAI : Indispensable." },
+                            { text: "E. Les micro-réveils nocturnes et la fragmentation du sommeil sont responsables de l'hyperactivité sympathique et du risque cardiovasculaire.", isCorrect: true, feedback: "VRAI : Mécanisme physiopathologique." }
+                        ]
+                    }
+                ]
+            },
+            "neurophysio": {
+                title: "4. Neurophysiologie & Tests Sensoriels",
+                questions: [
+                    {
+                        text: "QCM 1 : Mécanismes et définitions de la douleur",
+                        options: [
+                            { text: "A. L'hyperalgésie correspond à une douleur provoquée par une stimulation normalement non douloureuse.", isCorrect: false, feedback: "FAUX : Définition de l'allodynie." },
+                            { text: "B. L'allodynie mécanique dynamique est l'indicateur clinique le plus fiable d'une sensibilisation centrale.", isCorrect: true, feedback: "VRAI : Indicateur fiable." },
+                            { text: "C. La sensibilisation centrale se définit par une douleur induite par une lésion directe des fibres nociceptives.", isCorrect: false, feedback: "FAUX : Lésion directe = douleur neuropathique." },
+                            { text: "D. L'allodynie secondaire est une douleur provoquée par une stimulation mécanique non nociceptive appliquée à distance du territoire lésé.", isCorrect: true, feedback: "VRAI : Signe d'atteinte centrale." },
+                            { text: "E. La libération de glutamate et de substance P permet l'activation du neurone de 2ème ordre dans le complexe sensitif du trijumeau.", isCorrect: true, feedback: "VRAI : Neurotransmetteurs." }
+                        ]
+                    },
+                    {
+                        text: "QCM 6 : Physiopathologie de la douleur (Neuroanatomie et Mécanismes)",
+                        options: [
+                            { text: "A. Le noyau Ventro-Postéro-Médian (VPM) du thalamus reçoit spécifiquement les afférences nociceptives issues de la face.", isCorrect: true, feedback: "VRAI : VPM = Face." },
+                            { text: "B. La composante affectivo-émotionnelle de la douleur implique des projections vers le cortex cingulaire antérieur et l'amygdale.", isCorrect: true, feedback: "VRAI : Système limbique." },
+                            { text: "C. Le phénomène de « Sprouting » décrit la régénération physiologique normale des fibres nerveuses après une lésion.", isCorrect: false, feedback: "FAUX : Réorganisation pathologique." },
+                            { text: "D. Lors d'une inflammation, la 'soupe inflammatoire' sensibilise les nocicepteurs périphériques, abaissant leur seuil d'activation.", isCorrect: true, feedback: "VRAI : Sensibilisation périphérique." },
+                            { text: "E. Les fibres Abeta (tactiles) projettent normalement dans les couches superficielles (I et II) de la corne dorsale.", isCorrect: false, feedback: "FAUX : Projettent dans les couches profondes." }
+                        ]
+                    },
+                    {
+                        text: "QCM 15 : Neuroanatomie et Physiologie de la Douleur",
+                        options: [
+                            { text: "A. Le noyau Ventro-Postéro-Latéral (VPL) du thalamus reçoit les afférences nociceptives issues de la face.", isCorrect: false, feedback: "FAUX : VPL = Corps. VPM = Face." },
+                            { text: "B. Le cortex cingulaire antérieur et le cortex préfrontal sont des structures clés de la composante affectivo-émotionnelle de la douleur.", isCorrect: true, feedback: "VRAI : Composante émotionnelle." },
+                            { text: "C. Les neurones nociceptifs spécifiques sont situés principalement dans les couches profondes (V) du sous-noyau caudal.", isCorrect: false, feedback: "FAUX : Couches superficielles (I-II)." },
+                            { text: "D. La substance P et le Glutamate sont les principaux neurotransmetteurs libérés par le neurone de 1er ordre.", isCorrect: true, feedback: "VRAI : Activation du 2ème neurone." },
+                            { text: "E. Le faisceau trigémino-thalamique projetant vers le thalamus latéral est impliqué dans la composante sensori-discriminative.", isCorrect: true, feedback: "VRAI : Discrimination." }
+                        ]
+                    },
+                    {
+                        text: "QCM 16 : Mécanismes physiopathologiques (Sprouting et Ephapses)",
+                        options: [
+                            { text: "A. Le phénomène de « Sprouting » correspond à la repousse anarchique des fibres nerveuses formant un névrome après une section.", isCorrect: false, feedback: "FAUX : Névrome (périphérique) != Sprouting (central)." },
+                            { text: "B. Dans le phénomène de « Sprouting », les fibres tactiles Abeta colonisent les couches superficielles (I et II) de la corne dorsale suite à la destruction des fibres C.", isCorrect: true, feedback: "VRAI : Définition du Sprouting." },
+                            { text: "C. Les éphapses sont des interactions pathologiques (« courts-circuits ») entre des fibres myélinisées (A) et amyéliniques (C).", isCorrect: true, feedback: "VRAI : Court-circuit." },
+                            { text: "D. L'allodynie mécanique dynamique est médiée par l'activation anormale des neurones de la couche II interne (IIi) par des stimuli tactiles.", isCorrect: true, feedback: "VRAI : Activation anormale." },
+                            { text: "E. La substance P et le CGRP provoquent une vasoconstriction lors de l'inflammation neurogène.", isCorrect: false, feedback: "FAUX : Vasodilatation." }
+                        ]
+                    },
+                    {
+                        text: "QCM 25 : Physiologie de la douleur (Voies et Contrôles)",
+                        options: [
+                            { text: "A. Le contrôle inhibiteur diffus induit par la stimulation nociceptive (CIDN) est un mécanisme qui permet de masquer une douleur par une autre plus intense.", isCorrect: true, feedback: "VRAI : Contre-stimulation." },
+                            { text: "B. Le noyau Raphé Magnus participe aux contrôles descendants en libérant de la sérotonine.", isCorrect: true, feedback: "VRAI : Libération sérotonine." },
+                            { text: "C. La « première douleur », rapide et bien localisée, est véhiculée par les fibres C amyéliniques.", isCorrect: false, feedback: "FAUX : Fibres Adelta." },
+                            { text: "D. La théorie du « Gate Control » explique comment une stimulation tactile (fibres Abeta) peut inhiber la transmission du message nociceptif.", isCorrect: true, feedback: "VRAI : Inhibition segmentaire." },
+                            { text: "E. Le cortex préfrontal joue un rôle clé dans la modulation de la douleur, notamment dans l'effet placebo et l'hypnose.", isCorrect: true, feedback: "VRAI : Modulation descendante." }
+                        ]
+                    },
+                    {
+                        text: "QCM 26 : Tests sensoriels et évaluation quantitative (QST)",
+                        options: [
+                            { text: "A. Les tests sensoriels quantitatifs permettent d'évaluer exclusivement la composante douloureuse, sans tester les modalités tactiles.", isCorrect: false, feedback: "Faux. Évaluent toutes les modalités." },
+                            { text: "B. Lors d'une mesure thermique en intra-oral, la présence de salive sur le site exploré est nécessaire pour assurer une bonne conduction.", isCorrect: false, feedback: "Faux. La salive fausse les mesures." },
+                            { text: "C. L'utilisation d'un diapason permet de stimuler les mécanorécepteurs (fibres Aβ) sensibles aux vibrations.", isCorrect: true, feedback: "VRAI : Fibres tactiles." },
+                            { text: "D. La taille de la thermode utilisée pour les tests en intra-oral est généralement plus petite que celle utilisée en extra-oral.", isCorrect: true, feedback: "VRAI : Raisons anatomiques." },
+                            { text: "E. Les tests sensoriels permettent d'objectiver une allodynie ou une hyperalgésie mécanique ou thermique.", isCorrect: true, feedback: "VRAI : Cartographie." }
+                        ]
+                    },
+                    {
+                        text: "QCM 27 : Physiopathologie dentaire et transmission synaptique",
+                        options: [
+                            { text: "A. Lors d'une lésion carieuse, les odontoblastes peuvent libérer de l'ATP qui va activer les récepteurs P2X des fibres nerveuses.", isCorrect: true, feedback: "VRAI : Activation P2X." },
+                            { text: "B. La transmission synaptique dans le complexe sensitif du trijumeau implique la libération de GABA et de Glycine.", isCorrect: false, feedback: "Faux. GABA/Glycine = inhibiteurs." },
+                            { text: "C. Les fibres Aδ (myélinisées) sont responsables de la première douleur (rapide), les fibres C (amyéliniques) de la seconde (lente).", isCorrect: true, feedback: "VRAI : Distinction classique." },
+                            { text: "D. La substance P et le Glutamate sont les principaux neurotransmetteurs excitateurs libérés au niveau de la première synapse.", isCorrect: true, feedback: "VRAI : Excitateurs." },
+                            { text: "E. Les neurones nociceptifs spécifiques se trouvent majoritairement dans la couche V (profonde) de la corne dorsale.", isCorrect: false, feedback: "Faux. Couches superficielles (I-II)." }
+                        ]
+                    },
+                    {
+                        text: "QCM 33 : Neuroanatomie fonctionnelle de la douleur",
+                        options: [
+                            { text: "A. Le faisceau trigémino-thalamique projetant vers le thalamus latéral (VPM) est impliqué dans la composante sensori-discriminative.", isCorrect: true, feedback: "VRAI : Discrimination." },
+                            { text: "B. Le cortex insulaire et le cortex cingulaire antérieur sont principalement impliqués dans la localisation précise du stimulus.", isCorrect: false, feedback: "Faux. Composante émotionnelle." },
+                            { text: "C. Le noyau Ventro-Postéro-Médian (VPM) du thalamus reçoit les afférences nociceptives issues de la face.", isCorrect: true, feedback: "VRAI : VPM = Face." },
+                            { text: "D. Les neurones nociceptifs non spécifiques (WDR) sont situés dans les couches superficielles (I et II) du sous-noyau caudal.", isCorrect: false, feedback: "Faux. WDR = Couches profondes (V)." },
+                            { text: "E. L'homonculus sensitif au niveau du cortex somatosensoriel permet une représentation somatotypique précise.", isCorrect: true, feedback: "VRAI : Localisation." }
+                        ]
+                    }
+                ]
+            },
+            "patho_clinique": {
+                title: "5. Céphalées & Pathologies Cliniques",
+                questions: [
+                    {
+                        text: "QCM 3 : Céphalées et Algies faciales",
+                        options: [
+                            { text: "A. L'algie vasculaire de la face (AVF) est une douleur bilatérale en étau.", isCorrect: false, feedback: "FAUX : AVF = unilatérale." },
+                            { text: "B. La crise d'AVF s'accompagne de signes dysautonomiques homolatéraux comme la rhinorrhée, le larmoiement et le ptosis.", isCorrect: true, feedback: "VRAI : Signes caractéristiques." },
+                            { text: "C. Les triptans constituent le traitement de fond de la migraine.", isCorrect: false, feedback: "FAUX : Triptans = crise." },
+                            { text: "D. Les bêta-bloquants sont indiqués comme traitement de fond de la migraine.", isCorrect: true, feedback: "VRAI : 1ère intention." },
+                            { text: "E. L'examen neurologique d'un patient migraineux doit être strictement normal en dehors des crises.", isCorrect: true, feedback: "VRAI : Sinon cause secondaire." }
+                        ]
+                    },
+                    {
+                        text: "QCM 5 : Stomatodynie et DDAP",
+                        options: [
+                            { text: "A. La stomatodynie se définit par une douleur de la muqueuse bucco-pharyngée avec présence de lésions érythémateuses.", isCorrect: false, feedback: "FAUX : Absence de lésion." },
+                            { text: "B. La prévalence de la stomatodynie est d'environ 1% de la population générale.", isCorrect: true, feedback: "VRAI : Prévalence." },
+                            { text: "C. La xérostomie (bouche sèche) est un signe associé fréquent de la stomatodynie.", isCorrect: true, feedback: "VRAI : Signe associé." },
+                            { text: "D. Les douleurs dento-alvéolaires persistantes (DDAP) sont des douleurs continues, non insomniantes.", isCorrect: true, feedback: "VRAI : Caractéristiques DDAP." },
+                            { text: "E. Une extraction dentaire permet généralement de guérir une DDAP.", isCorrect: false, feedback: "FAUX : Aggrave souvent la douleur." }
+                        ]
+                    },
+                    {
+                        text: "QCM 14 : Diagnostics Différentiels Oro-faciaux",
+                        options: [
+                            { text: "A. La Névralgie Essentielle du Trijumeau se caractérise par une douleur continue de fond.", isCorrect: false, feedback: "FAUX : Douleur paroxystique." },
+                            { text: "B. Une douleur provoquée par la stimulation d'une zone gâchette (trigger zone) est pathognomonique de la Névralgie du Trijumeau.", isCorrect: true, feedback: "VRAI : Trigger zone." },
+                            { text: "C. La Douleur Dento-Alvéolaire Persistante (DDAP) est une douleur continue, présente au réveil, mais généralement non insomniante.", isCorrect: true, feedback: "VRAI : Non insomniante." },
+                            { text: "D. Une extraction dentaire est souvent le traitement curatif d'une DDAP.", isCorrect: false, feedback: "FAUX : Iatrogénie." },
+                            { text: "E. L'Algie Vasculaire de la Face (AVF) s'accompagne de signes dysautonomiques homolatéraux.", isCorrect: true, feedback: "VRAI : Larmoiement, rhinorrhée." }
+                        ]
+                    },
+                    {
+                        text: "QCM 17 : Stomatodynie (Burning Mouth Syndrome)",
+                        options: [
+                            { text: "A. Cliniquement, la stomatodynie s'accompagne de lésions érythémateuses visibles sur la langue.", isCorrect: false, feedback: "FAUX : Examen normal." },
+                            { text: "B. La douleur est typiquement décrite comme une brûlure, aggravée au cours de la journée avec un pic en soirée.", isCorrect: true, feedback: "VRAI : Évolution diurne." },
+                            { text: "C. Le Clonazépam (Rivotril) utilisé en bain de bouche est une option thérapeutique efficace.", isCorrect: true, feedback: "VRAI : Traitement topique." },
+                            { text: "D. Le fait de manger ou de mastiquer un chewing-gum augmente généralement la douleur.", isCorrect: false, feedback: "FAUX : Manger calme la douleur." },
+                            { text: "E. Cette pathologie touche préférentiellement les hommes jeunes.", isCorrect: false, feedback: "FAUX : Femmes ménopausées." }
+                        ]
+                    },
+                    {
+                        text: "QCM 24 : Diagnostic différentiel des Céphalées (Migraine vs Tension)",
+                        options: [
+                            { text: "A. La céphalée de tension se caractérise par une douleur unilatérale et pulsatile.", isCorrect: false, feedback: "FAUX : Bilatérale et étau." },
+                            { text: "B. La migraine est typiquement aggravée par les efforts physiques de routine.", isCorrect: true, feedback: "VRAI : Critère discriminant." },
+                            { text: "C. La céphalée de tension s'accompagne fréquemment de nausées et de vomissements.", isCorrect: false, feedback: "FAUX : Pas de nausées." },
+                            { text: "D. La migraine avec aura comporte des signes neurologiques déficitaires entièrement réversibles en moins de 60 minutes.", isCorrect: true, feedback: "VRAI : Aura réversible." },
+                            { text: "E. Les triptans sont le traitement spécifique de la crise de migraine.", isCorrect: true, feedback: "VRAI : Traitement spécifique." }
+                        ]
+                    },
+                    {
+                        text: "QCM 29 : Distinction Clinique Migraine / Céphalée de Tension",
+                        options: [
+                            { text: "A. Une céphalée bilatérale, décrite comme une pression ou un serrement ('étau'), d'intensité légère à modérée, évoque une céphalée de tension.", isCorrect: true, feedback: "VRAI : Critères Tension." },
+                            { text: "B. La migraine sans aura est typiquement aggravée par les efforts physiques de routine.", isCorrect: true, feedback: "VRAI : Aggravation à l'effort." },
+                            { text: "C. La céphalée de tension s'accompagne fréquemment de vomissements et d'une photophobie intense.", isCorrect: false, feedback: "Faux. Pas de vomissements." },
+                            { text: "D. La durée d'une crise de migraine sans aura (non traitée) varie classiquement entre 4 et 72 heures.", isCorrect: true, feedback: "VRAI : Durée typique." },
+                            { text: "E. Les Bêta-bloquants constituent le traitement de crise de première intention de la migraine.", isCorrect: false, feedback: "Faux. Traitement de fond." }
+                        ]
+                    },
+                    {
+                        text: "QCM 41 : Stomatodynie (Sémiologie et Clinique)",
+                        options: [
+                            { text: "A. La douleur est typiquement aggravée par la prise alimentaire et la mastication.", isCorrect: false, feedback: "Faux. Manger calme." },
+                            { text: "B. La stomatodynie est une douleur insomniante qui réveille le patient plusieurs fois par nuit.", isCorrect: false, feedback: "Faux. Non insomniante." },
+                            { text: "C. L'examen clinique révèle une atrophie des papilles linguales et une érythrose des muqueuses.", isCorrect: false, feedback: "Faux. Examen normal." },
+                            { text: "D. La douleur est décrite comme une brûlure, augmentant progressivement dans la journée pour être maximale le soir.", isCorrect: true, feedback: "VRAI : Évolution temporelle." },
+                            { text: "E. La dysgueusie (goût métallique) et la xérostomie sont des signes associés présents chez près de la moitié des patients.", isCorrect: true, feedback: "VRAI : Signes associés." }
+                        ]
+                    },
+                    {
+                        text: "QCM 42 : Physiopathologie et Traitement de la Stomatodynie",
+                        options: [
+                            { text: "A. La physiopathologie implique une désafférentation des petites fibres (Aδ et C) et une levée d'inhibition centrale.", isCorrect: true, feedback: "VRAI : Physiopathologie." },
+                            { text: "B. Les antalgiques de palier II et III (Tramadol, Morphine) constituent le traitement de fond de référence.", isCorrect: false, feedback: "Faux. Inefficaces." },
+                            { text: "C. Le Clonazépam (Rivotril) utilisé en bain de bouche est une thérapeutique topique efficace.", isCorrect: true, feedback: "VRAI : Efficace." },
+                            { text: "D. La Capsaïcine agit en vidant les terminaisons nerveuses de leur Substance P.", isCorrect: true, feedback: "VRAI : Mécanisme capsaïcine." },
+                            { text: "E. L'Amitriptyline (Laroxyl) est prescrite à des doses antidépressives (150 mg/j) pour traiter la composante douloureuse.", isCorrect: false, feedback: "Faux. Doses plus faibles." }
+                        ]
+                    },
+                    {
+                        text: "QCM 45 : Diagnostics Différentiels (Stomatodynie vs Autres)",
+                        options: [
+                            { text: "A. Une douleur unilatérale de la langue type brûlure doit faire évoquer un Zona ou une cause locale.", isCorrect: true, feedback: "VRAI : Stomatodynie = bilatérale." },
+                            { text: "B. La stomatodynie touche préférentiellement les femmes en période d'activité génitale avant la ménopause.", isCorrect: false, feedback: "Faux. Femmes ménopausées." },
+                            { text: "C. Contrairement à la stomatodynie, la Douleur Dento-Alvéolaire Persistante (DDAP) est souvent déclenchée par un acte invasif.", isCorrect: true, feedback: "VRAI : DDAP post-trauma mineur." },
+                            { text: "D. La sensation de 'bouche sèche' dans la stomatodynie est toujours objectivée par une hyposialie réelle.", isCorrect: false, feedback: "Faux. Sensation subjective." },
+                            { text: "E. Le 'test au sucre' (manger un bonbon) soulage temporairement la douleur de la stomatodynie.", isCorrect: true, feedback: "VRAI : Test au sucre." }
+                        ]
+                    }
+                ]
+            },
+            "pediatrie": {
+                title: "6. Pédiatrie & Psychologie (8 QCM)",
+                questions: [
+                    {
+                        text: "QCM 4 : La douleur chez l'enfant",
+                        options: [
+                            { text: "A. Les fibres nerveuses de la cavité buccale apparaissent in utero après celles des mains.", isCorrect: false, feedback: "FAUX : Avant les mains." },
+                            { text: "B. La myélinisation incomplète avant 3 ans explique que l'enfant ressente moins la douleur que l'adulte.", isCorrect: false, feedback: "FAUX : Elle n'empêche pas la douleur." },
+                            { text: "C. L'immaturité des connexions synaptiques (manque d'interneurones inhibiteurs) favorise l'amplification de la perception douloureuse.", isCorrect: true, feedback: "VRAI : Manque d'inhibition." },
+                            { text: "D. La bouche est l'organe somesthésique le plus important chez l'enfant.", isCorrect: true, feedback: "VRAI : Exploration." },
+                            { text: "E. La composante cognitive de la douleur est innée et présente dès la naissance.", isCorrect: false, feedback: "FAUX : Se développe progressivement." }
+                        ]
+                    },
+                    {
+                        text: "QCM 9 : La douleur chez l'enfant (Évaluation et Développement)",
+                        options: [
+                            { text: "A. L'échelle EVA (Échelle Visuelle Analogique) est l'outil de référence pour l'auto-évaluation de la douleur chez l'enfant dès l'âge de 3 ans.", isCorrect: false, feedback: "FAUX : EVA à partir de 6 ans." },
+                            { text: "B. L'échelle des visages (FPS) est utilisable pour l'auto-évaluation à partir de 4 à 6 ans.", isCorrect: true, feedback: "VRAI : FPS." },
+                            { text: "C. Avant l'âge de 4 ans, l'évaluation de la douleur repose essentiellement sur l'hétéro-évaluation.", isCorrect: true, feedback: "VRAI : Hétéro-évaluation." },
+                            { text: "D. Les voies de la douleur (fibres nerveuses) apparaissent dans la cavité buccale in utero après celles des mains et des pieds.", isCorrect: false, feedback: "FAUX : Avant." },
+                            { text: "E. La myélinisation incomplète chez le jeune enfant (avant 3 ans) empêche la transmission de la douleur.", isCorrect: false, feedback: "FAUX : Transmission possible et amplifiée." }
+                        ]
+                    },
+                    {
+                        text: "QCM 20 : Douleur chez l'enfant (Physiologie et Évaluation)",
+                        options: [
+                            { text: "A. Les fibres nerveuses de la cavité buccale apparaissent in utero à la 7ème semaine, avant celles des mains.", isCorrect: true, feedback: "VRAI : 7ème semaine." },
+                            { text: "B. La myélinisation incomplète des fibres nerveuses chez le nourrisson l'empêche de ressentir la douleur.", isCorrect: false, feedback: "FAUX : Il ressent la douleur." },
+                            { text: "C. L'immaturité des contrôles inhibiteurs descendants chez le jeune enfant favorise une amplification du message douloureux.", isCorrect: true, feedback: "VRAI : Amplification." },
+                            { text: "D. L'analgésie induite par le saccharose (sucre) est médiée par la libération d'opioïdes endogènes.", isCorrect: true, feedback: "VRAI : Opioïdes endogènes." },
+                            { text: "E. La présence des parents lors d'un soin douloureux est déconseillée car elle augmente l'anxiété de l'enfant.", isCorrect: false, feedback: "FAUX : Présence recommandée." }
+                        ]
+                    },
+                    {
+                        text: "QCM 30 : Psychologie et Développement de l'enfant (Stades de Piaget)",
+                        options: [
+                            { text: "A. Au stade pré-opératoire (2-6 ans), la douleur est souvent vécue comme une punition pour une 'bêtise'.", isCorrect: true, feedback: "VRAI : Pensée magique." },
+                            { text: "B. L'enfant de moins de 7 ans possède généralement les mécanismes de 'coping' nécessaires.", isCorrect: false, feedback: "Faux. Absence de coping." },
+                            { text: "C. Au stade opératoire concret (7-11 ans), l'enfant devient capable de comprendre la causalité physique.", isCorrect: true, feedback: "VRAI : Logique." },
+                            { text: "D. La pensée égocentrique du jeune enfant (avant 7 ans) peut le conduire à tenir le soignant pour seul responsable de sa douleur.", isCorrect: true, feedback: "VRAI : Égocentrisme." },
+                            { text: "E. L'homonculus sensitif désigne une malformation corticale expliquant l'hypersensibilité à la douleur.", isCorrect: false, feedback: "Faux. Carte corticale normale." }
+                        ]
+                    },
+                    {
+                        text: "QCM 51 : Neurophysiologie de la douleur chez l'enfant",
+                        options: [
+                            { text: "A. Les fibres nerveuses apparaissent dans la cavité buccale in utero à la 11ème semaine, en même temps que celles des mains.", isCorrect: false, feedback: "Faux. 7ème semaine." },
+                            { text: "B. La myélinisation incomplète des fibres nerveuses avant l'âge de 3 ans explique une perception de la douleur moins intense.", isCorrect: false, feedback: "Faux. Perception normale ou amplifiée." },
+                            { text: "C. L'immaturité des connexions synaptiques, notamment le déficit en interneurones inhibiteurs, favorise l'amplification du message douloureux.", isCorrect: true, feedback: "VRAI : Déficit d'inhibition." },
+                            { text: "D. La vaccination contre l'hépatite B est proposée tôt chez l'enfant car l'absence de myéline complète évite de révéler une sclérose en plaques.", isCorrect: true, feedback: "VRAI : Hypothèse physiopathologique." },
+                            { text: "E. L'analgésie induite par une solution sucrée (saccharose) chez le nourrisson est médiée par la libération d'opioïdes endogènes.", isCorrect: true, feedback: "VRAI : Effet opioïde." }
+                        ]
+                    },
+                    {
+                        text: "QCM 52 : Évaluation de la douleur pédiatrique",
+                        options: [
+                            { text: "A. L'échelle EVA (Échelle Visuelle Analogique) est utilisable en auto-évaluation fiable dès l'âge de 4 ans.", isCorrect: false, feedback: "Faux. Pas avant 6 ans." },
+                            { text: "B. Pour l'enfant, l'EVA doit être présentée verticalement, car la notion de 'haut/bas' est acquise avant la notion de 'gauche/droite'.", isCorrect: true, feedback: "VRAI : EVA verticale." },
+                            { text: "C. L'échelle des visages (FPS) est l'outil de référence pour l'hétéro-évaluation par les soignants chez l'enfant de moins de 4 ans.", isCorrect: false, feedback: "Faux. FPS = auto-évaluation." },
+                            { text: "D. Avant 4 ans, l'évaluation repose principalement sur l'observation comportementale (hétéro-évaluation).", isCorrect: true, feedback: "VRAI : Observation indispensable." },
+                            { text: "E. Les parents sont souvent moins performants que les soignants pour évaluer la douleur de leur propre enfant.", isCorrect: false, feedback: "Faux. Les parents évaluent mieux." }
+                        ]
+                    },
+                    {
+                        text: "QCM 55 : Psychologie de l'enfant et Douleur (Stades de Piaget)",
+                        options: [
+                            { text: "A. Au stade pré-opératoire (2-6 ans), l'enfant perçoit souvent la douleur comme une punition pour une bêtise ou une mauvaise pensée.", isCorrect: true, feedback: "VRAI : Culpabilité." },
+                            { text: "B. La pensée égocentrique de l'enfant avant 7 ans peut le conduire à être agressif envers le soignant.", isCorrect: true, feedback: "VRAI : Agressivité réactionnelle." },
+                            { text: "C. La 'distorsion négative' est un phénomène où l'enfant minimise un souvenir douloureux passé.", isCorrect: false, feedback: "Faux. Il l'exagère." },
+                            { text: "D. Au stade opératoire concret (7-11 ans), l'enfant acquiert la capacité de comprendre la causalité et peut accepter une douleur transitoire.", isCorrect: true, feedback: "VRAI : Le mal pour le bien." },
+                            { text: "E. La présence des parents lors d'un soin douloureux est recommandée par l'OMS et diminue la détresse de l'enfant.", isCorrect: true, feedback: "VRAI : Présence parentale." }
+                        ]
+                    },
+                    {
+                        text: "QCM 56 : Analgésie et Physiologie chez l'enfant",
+                        options: [
+                            { text: "A. L'administration de saccharose par sonde gastrique directe induit une analgésie efficace chez le nouveau-né.", isCorrect: false, feedback: "Faux. Contact lingual nécessaire." },
+                            { text: "B. L'effet analgésique du saccharose est médié par la libération d'opioïdes endogènes, car il est réversible par l'administration de Naloxone.", isCorrect: true, feedback: "VRAI : Preuve naloxone." },
+                            { text: "C. La vaccination contre l'hépatite B est recommandée tôt chez l'enfant car l'absence de myélinisation complète avant 3 ans évite théoriquement de révéler une sclérose en plaques.", isCorrect: true, feedback: "VRAI : Explication théorique." },
+                            { text: "D. Chez le prématuré, les voies de la douleur sont immatures, ce qui le protège de la mémorisation de la douleur.", isCorrect: false, feedback: "Faux. Mémorisation et sensibilisation." },
+                            { text: "E. Avant la puberté, les filles présentent une sensibilité à la douleur significativement supérieure à celle des garçons.", isCorrect: false, feedback: "Faux. Pas de différence avant puberté." }
+                        ]
+                    },
+                    {
+                        text: "QCM 57 : Psychologie de l'enfant et Stades de Piaget",
+                        options: [
+                            { text: "A. Au stade opératoire concret (7-11 ans), l'enfant développe des peurs réalistes comme la peur de la mort ou de la destruction de son corps.", isCorrect: true, feedback: "VRAI : Peurs réalistes." },
+                            { text: "B. La 'distorsion négative' observée chez le jeune enfant (3-4 ans) correspond à une minimisation du souvenir d'un événement douloureux passé.", isCorrect: false, feedback: "Faux. Exagération." },
+                            { text: "C. Au stade pré-opératoire (2-6 ans), l'enfant croit souvent à la disparition 'magique' de la douleur (bisou magique, pansement).", isCorrect: true, feedback: "VRAI : Pensée magique." },
+                            { text: "D. Les adolescents (stade opératoire formel) possèdent toujours les mécanismes de 'coping' (faire face) nécessaires pour gérer logiquement la douleur.", isCorrect: false, feedback: "Faux. Coping parfois immature." },
+                            { text: "E. La pensée égocentrique avant 7 ans explique pourquoi l'enfant peut tenir le dentiste pour seul responsable de sa douleur.", isCorrect: true, feedback: "VRAI : Responsabilité du soignant." }
+                        ]
+                    },
+                    {
+                        text: "QCM 59 : Évaluation de la douleur pédiatrique",
+                        options: [
+                            { text: "A. L'échelle EVA doit être présentée horizontalement à l'enfant, comme pour l'adulte, pour respecter le sens de la lecture.", isCorrect: false, feedback: "Faux. Verticalement." },
+                            { text: "B. Une étude a montré que les parents évaluent la douleur de leur propre enfant avec plus de précision que les étudiants en médecine ou les soignants.", isCorrect: true, feedback: "VRAI : Expertise parentale." },
+                            { text: "C. L'échelle des visages (FPS) est utilisable en auto-évaluation à partir de 4 ans.", isCorrect: true, feedback: "VRAI : Dès 4 ans." },
+                            { text: "D. L'hétéro-évaluation (observation du comportement) est la seule méthode fiable avant l'âge de 6 ans.", isCorrect: false, feedback: "Faux. Auto-évaluation possible dès 4 ans." },
+                            { text: "E. La fréquence cardiaque élevée et les mains moites sont des signes spécifiques de la douleur chez l'enfant.", isCorrect: false, feedback: "Faux. Non spécifiques (peur/anxiété)." }
+                        ]
+                    }
+                ]
+            },
+            "hypnose_comm": {
+                title: "7. Hypnose & Communication (7 QCM)",
+                questions: [
+                    {
+                        text: "QCM 11 : Hypnose et Communication Thérapeutique",
+                        options: [
+                            { text: "A. L'hypnose est un état que chacun a déjà expérimenté de façon spontanée dans la vie quotidienne.", isCorrect: true, feedback: "VRAI : État naturel." },
+                            { text: "B. L'effet antalgique de l'hypnose repose uniquement sur la croyance du patient et l'effet placebo.", isCorrect: false, feedback: "FAUX : Substrat neurophysiologique." },
+                            { text: "C. Des suggestions négatives (effet nocebo) peuvent abolir l'efficacité pharmacologique d'un opioïde puissant comme le rémifentanil.", isCorrect: true, feedback: "VRAI : Effet Nocebo." },
+                            { text: "D. Sous hypnose, l'imagerie fonctionnelle montre une diminution de l'activation des zones de la 'pain matrix'.", isCorrect: true, feedback: "VRAI : Preuve par imagerie." },
+                            { text: "E. L'autohypnose ne permet pas de moduler l'activation des zones d'intégration de la douleur dans le cerveau.", isCorrect: false, feedback: "FAUX : Autohypnose efficace." }
+                        ]
+                    },
+                    {
+                        text: "QCM 23 : Hypnose et Effet Placebo/Nocebo",
+                        options: [
+                            { text: "A. L'effet Nocebo induit par des suggestions négatives peut abolir l'efficacité pharmacologique d'un opioïde puissant comme le rémifentanil.", isCorrect: true, feedback: "VRAI : Nocebo annule opioïde." },
+                            { text: "B. L'imagerie cérébrale montre que l'hypnose permet une diminution de l'activation des zones de la « pain matrix ».", isCorrect: true, feedback: "VRAI : Diminution activité." },
+                            { text: "C. L'utilisation de mots à connotation négative par le praticien peut augmenter l'activation des zones cérébrales de la douleur.", isCorrect: true, feedback: "VRAI : Réactivation." },
+                            { text: "D. L'effet placebo est un phénomène purement psychologique qui ne mobilise pas de substrat neurobiologique endogène.", isCorrect: false, feedback: "FAUX : Mécanismes neurobiologiques réels." },
+                            { text: "E. L'hypnose est un état de conscience modifié que tout le monde peut expérimenter, et non un don réservé à certains sujets réceptifs.", isCorrect: true, feedback: "VRAI : Accessible à tous." }
+                        ]
+                    },
+                    {
+                        text: "QCM 43 : Hypnose (Mécanismes Neurobiologiques)",
+                        options: [
+                            { text: "A. L'hypnose est un état de sommeil profond permettant une récupération psychique.", isCorrect: false, feedback: "Faux. Pas du sommeil." },
+                            { text: "B. L'imagerie fonctionnelle montre que l'hypnose diminue l'activité des zones de la 'pain matrix'.", isCorrect: true, feedback: "VRAI : Diminution activité." },
+                            { text: "C. L'efficacité de l'hypnose repose sur la capacité du patient à croire au traitement (effet placebo pur).", isCorrect: false, feedback: "Faux. Processus actif." },
+                            { text: "D. Tout individu est physiologiquement capable d'entrer en état d'hypnose.", isCorrect: true, feedback: "VRAI : État naturel." },
+                            { text: "E. L'hypnose permet de mobiliser les contrôles inhibiteurs descendants de la douleur.", isCorrect: true, feedback: "VRAI : Contrôles descendants." }
+                        ]
+                    },
+                    {
+                        text: "QCM 44 : Communication Thérapeutique et Effet Nocebo",
+                        options: [
+                            { text: "A. L'effet Nocebo induit par des suggestions négatives peut inverser l'effet analgésique d'un anesthésique local.", isCorrect: true, feedback: "VRAI : Inversion d'effet." },
+                            { text: "B. Une étude a montré que des suggestions négatives peuvent abolir totalement l'efficacité du Rémifentanil.", isCorrect: true, feedback: "VRAI : Étude Rémifentanil." },
+                            { text: "C. Les mots positifs prononcés par le praticien peuvent doubler l'efficacité d'un traitement antalgique pharmacologique.", isCorrect: true, feedback: "VRAI : Potentialisation." },
+                            { text: "D. L'effet placebo active des zones cérébrales spécifiques, stimulant la libération d'endorphines.", isCorrect: true, feedback: "VRAI : Endorphines." },
+                            { text: "E. L'utilisation de mots à connotation négative augmente l'activation de la 'pain matrix' à l'IRM fonctionnelle.", isCorrect: true, feedback: "VRAI : Augmentation activité." }
+                        ]
+                    },
+                    {
+                        text: "QCM 53 : Hypnose et Neurobiologie",
+                        options: [
+                            { text: "A. L'hypnose est un état de sommeil partiel permettant la récupération physique.", isCorrect: false, feedback: "Faux. État d'éveil modifié." },
+                            { text: "B. Les études d'imagerie fonctionnelle (Faymonville) montrent que l'hypnose entraîne une diminution de l'activité du cortex cingulaire antérieur.", isCorrect: true, feedback: "VRAI : Désactivation pain matrix." },
+                            { text: "C. Sous hypnose, on observe une activation accrue du cortex préfrontal, zone impliquée dans les contrôles descendants de la douleur.", isCorrect: true, feedback: "VRAI : Modulation cognitive." },
+                            { text: "D. L'hypnose n'est efficace que sur les douleurs aiguës et reste inefficace sur les douleurs chroniques.", isCorrect: false, feedback: "Faux. Efficace sur les deux." },
+                            { text: "E. L'état hypnotique est un état naturel de conscience modifiée que tout individu est physiologiquement capable d'expérimenter.", isCorrect: true, feedback: "VRAI : État naturel." }
+                        ]
+                    },
+                    {
+                        text: "QCM 54 : Communication Thérapeutique et Effet Nocebo",
+                        options: [
+                            { text: "A. L'utilisation de mots à connotation négative peut activer les zones cérébrales de la douleur même en présence d'un traitement antalgique.", isCorrect: true, feedback: "VRAI : Activation pain matrix." },
+                            { text: "B. Dire 'ne vous inquiétez pas' est efficace pour rassurer un patient, car le cerveau analyse prioritairement la négation.", isCorrect: false, feedback: "Faux. Négation ignorée par cerveau stressé." },
+                            { text: "C. Une étude a démontré que des suggestions verbales négatives peuvent totalement abolir l'effet antalgique du Rémifentanil.", isCorrect: true, feedback: "VRAI : Nocebo puissant." },
+                            { text: "D. La phrase 'je vais vous faire une petite piqûre, ça ne va pas faire mal' est un exemple de communication thérapeutique adaptée.", isCorrect: false, feedback: "Faux. Mots négatifs." },
+                            { text: "E. L'effet placebo mobilise des mécanismes neurobiologiques réels, incluant la libération de dopamine et d'endorphines.", isCorrect: true, feedback: "VRAI : Mécanismes réels." }
+                        ]
+                    },
+                    {
+                        text: "QCM 58 : Hypnose et Études Cliniques (Rémifentanil)",
+                        options: [
+                            { text: "A. L'étude sur le Rémifentanil montre que l'ajout de suggestions verbales positives peut doubler l'efficacité analgésique de l'opioïde.", isCorrect: true, feedback: "VRAI : Potentialisation." },
+                            { text: "B. Dans cette même étude, les suggestions négatives annulent complètement l'effet analgésique du Rémifentanil.", isCorrect: true, feedback: "VRAI : Annulation effet." },
+                            { text: "C. L'hypnose modifie la perception de la douleur en augmentant l'activité du cortex somato-sensoriel primaire.", isCorrect: false, feedback: "Faux. Diminution activité." },
+                            { text: "D. Les études d'imagerie montrent que l'hypnose permet de déconnecter le cortex cingulaire antérieur du reste de la matrice de la douleur.", isCorrect: true, feedback: "VRAI : Déconnexion." },
+                            { text: "E. L'hypnose est un état de sommeil modifié qui permet une récupération physiologique rapide.", isCorrect: false, feedback: "Faux. Pas du sommeil." }
+                        ]
+                    },
+                    {
+                        text: "QCM 60 : Communication et Neurobiologie",
+                        options: [
+                            { text: "A. Le cerveau, notamment sous stress, ne traite pas la négation ; dire 'n'ayez pas peur' est perçu comme 'ayez peur'.", isCorrect: true, feedback: "VRAI : Cerveau retient le mot clé." },
+                            { text: "B. L'effet placebo active les mêmes voies descendantes inhibitrices que l'hypnose, impliquant le cortex préfrontal.", isCorrect: true, feedback: "VRAI : Mécanismes communs." },
+                            { text: "C. L'homonculus sensitif montre que la représentation corticale de la cavité buccale est minime comparée à celle du dos.", isCorrect: false, feedback: "Faux. Représentation énorme." },
+                            { text: "D. Les enfants prématurés ayant subi des soins douloureux répétés présentent plus tard une détresse comportementale accrue.", isCorrect: true, feedback: "VRAI : Mémorisation/Sensibilisation." },
+                            { text: "E. L'hypnose n'est efficace que si le patient possède une suggestibilité hypnotique élevée.", isCorrect: false, feedback: "Faux. Accessible à tous." }
+                        ]
+                    }
+                ]
+            }
+        };
+
+        /* --- LOGIQUE JS --- */
+        let currentThemeKey = null;
+        let currentQuestions = [];
+        let currentIndex = 0;
+
+        function initHome() {
+            const themeList = document.getElementById('theme-list');
+            themeList.innerHTML = '';
+            for (const [key, data] of Object.entries(quizData)) {
+                const card = document.createElement('div');
+                card.className = 'theme-card';
+                card.innerHTML = `
+                    <div class="theme-title">${data.title}</div>
+                    <div class="theme-count">${data.questions.length} Question(s)</div>
+                `;
+                card.onclick = () => startQuiz(key);
+                themeList.appendChild(card);
+            }
+        }
+
+        function startQuiz(themeKey) {
+            currentThemeKey = themeKey;
+            currentQuestions = quizData[themeKey].questions;
+            currentIndex = 0;
+            
+            document.getElementById('home-screen').classList.add('hidden');
+            document.getElementById('quiz-container').style.display = 'block';
+            showQuestion();
+        }
+
+        function showQuestion() {
+            const q = currentQuestions[currentIndex];
+            
+            document.getElementById('question-text').innerText = q.text;
+            document.getElementById('current-q').innerText = currentIndex + 1;
+            document.getElementById('total-q').innerText = currentQuestions.length;
+            
+            document.getElementById('btn-validate').style.display = 'block';
+            document.getElementById('btn-next').style.display = 'none';
+            
+            const list = document.getElementById('options-list');
+            list.innerHTML = '';
+
+            q.options.forEach((opt, index) => {
+                const li = document.createElement('li');
+                li.className = 'option-item';
+                li.innerHTML = `
+                    <div class="option-row">
+                        <input type="checkbox" id="opt-${index}">
+                        <label class="option-text" for="opt-${index}">${opt.text}</label>
+                    </div>
+                    <div class="feedback-text">${opt.feedback}</div>
+                `;
+                
+                li.onclick = (e) => {
+                    if (document.getElementById('btn-validate').style.display !== 'none') {
+                        if(e.target.tagName !== 'INPUT') {
+                            const checkbox = li.querySelector('input');
+                            checkbox.checked = !checkbox.checked;
+                        }
+                    }
+                };
+                list.appendChild(li);
+            });
+        }
+
+        function checkAnswer() {
+            const q = currentQuestions[currentIndex];
+            const items = document.querySelectorAll('.option-item');
+            
+            items.forEach((li, index) => {
+                const checkbox = li.querySelector('input');
+                const feedbackDiv = li.querySelector('.feedback-text');
+                const optionData = q.options[index];
+                
+                checkbox.disabled = true; 
+                feedbackDiv.style.display = 'block'; 
+
+                if (optionData.isCorrect) {
+                    li.classList.add('correct-answer');
+                    if (!checkbox.checked) li.classList.add('missed-answer');
+                } else {
+                    if (checkbox.checked) li.classList.add('wrong-answer');
+                }
+            });
+
+            document.getElementById('btn-validate').style.display = 'none';
+            document.getElementById('btn-next').style.display = 'block';
+            
+            if(currentIndex === currentQuestions.length - 1) {
+                document.getElementById('btn-next').innerText = "Terminer (Retour Menu)";
+            } else {
+                document.getElementById('btn-next').innerText = "Suivant →";
+            }
+        }
+
+        function nextQuestion() {
+            if (currentIndex < currentQuestions.length - 1) {
+                currentIndex++;
+                showQuestion();
+            } else {
+                goHome();
+            }
+        }
+
+        function goHome() {
+            document.getElementById('quiz-container').style.display = 'none';
+            document.getElementById('home-screen').classList.remove('hidden');
+        }
+
+        initHome();
+    </script>
+</body>
+</html>
